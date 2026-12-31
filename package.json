@@ -1,14 +1,14 @@
 {
   "name": "trix-browser",
   "productName": "Trix",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "تريكس — متصفح مستقبلي بمانع إعلانات ووضع جوال وإضافات مدمجة",
   "main": "main.js",
   "author": "أحمد شاكر عياش",
   "license": "GPL-3.0-or-later",
   "scripts": {
     "start": "electron .",
-    "test": "node test/run.js 1 && node test/run.js 2 && node test/login.js 1 && node test/login.js 2 && node test/welcome.js && node test/mini.js && node test/import.js && node test/small.js && node test/mobile-ui.js",
+    "test": "node test/run.js 1 && node test/run.js 2 && node test/login.js 1 && node test/login.js 2 && node test/welcome.js && node test/mini.js && node test/import.js && node test/crx.js && node test/small.js && node test/mobile-ui.js",
     "filters": "node lib/build-filters.js",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",

@@ -8,6 +8,12 @@
 
 يحتاج أندرويد 8 أو أحدث. لا يعمل على الآيفون.
 
+## تريكس للكمبيوتر
+- **[⬇ ويندوز 10 و11](https://github.com/hoda0106-stack/Trix/raw/main/Trix-Windows-10-11.exe)** (97 ميجابايت)
+- **[⬇ ويندوز 7](https://github.com/hoda0106-stack/Trix/raw/main/Trix-Windows-7.exe)** (66 ميجابايت)، ولويندوز 8 و10 بنظام 32 بت. محركه قديم ولا تصله تحديثات أمان.
+
+إذا ظهر «قام ويندوز بحماية جهازك»، فاضغط «مزيد من المعلومات» ثم «التشغيل على أي حال».
+
 ## عن تريكس
 متصفح للكمبيوتر مبني على كروميوم (Electron)، ونسخة أندرويد مبنية على محرك جيكو (GeckoView). تطوير أحمد شاكر عياش.
 
@@ -46,7 +52,7 @@
 ## ملف التثبيت لويندوز 7 و10 و11
 - `legacy/`: نسخة بمحرك Electron 22 لويندوز 7 و8 و10 (32 بت). `cd legacy && npm install && node build.js && ../node_modules/.bin/electron-builder --win dir --ia32`
 - النسخة الحديثة: `electron-builder --win dir --x64 -c.directories.output=<مجلد>`
-- المثبّت الموحّد: `cd installer && makensis -DNEW=<مجلد>/win-unpacked -DOLD=../legacy/out/win-ia32-unpacked -DOUT=../dist/Trix-Setup.exe trix.nsi`
+- المثبّتان (من مجلد `installer`): `makensis -DOLD=../legacy/out/win-ia32-unpacked -DOUT=../dist/Trix-Windows-7.exe trix.nsi`، وللحديث: اضغط مجلد `win-unpacked` إلى `app.7z` ثم `makensis -DNEW=app.7z -DPLUG=<مجلد nsis7z.dll> -DOUT=../dist/Trix-Windows-10-11.exe trix.nsi`
 
 ## الرخصة
 تريكس برخصة GPL-3.0 أو أحدث (انظر `LICENSE`). محرك الجوال GeckoView من موزيلا برخصة MPL-2.0، وكوده في https://searchfox.org/mozilla-central/source/mobile/android/geckoview.

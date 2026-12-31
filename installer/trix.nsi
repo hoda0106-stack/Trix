@@ -1,13 +1,19 @@
-﻿; ملف تثبيت واحد: ويندوز 10 و11 (64 بت) بالمحرك الحديث، وويندوز 7 و8 و10 (32 بت) بالمحرك القديم
-; makensis -DNEW=<مجلد النسخة الحديثة> -DOLD=<مجلد نسخة ويندوز 7> -DOUT=<الملف الناتج> trix.nsi
+﻿; ملفان: ويندوز 10 و11 (64 بت) بالمحرك الحديث، وويندوز 7 و8 و10 (32 بت) بالمحرك القديم
+; makensis -DNEW=<app.7z للنسخة الحديثة> -DPLUG=<مجلد nsis7z.dll> -DOUT=<الناتج> trix.nsi
+; makensis -DOLD=<مجلد نسخة ويندوز 7> -DOUT=<الناتج> trix.nsi
 Unicode true
+!ifdef NEW
+SetCompressor zlib
+!addplugindir /x86-unicode "${PLUG}"
+!else
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
+!endif
 !include MUI2.nsh
 !include x64.nsh
 !include WinVer.nsh
 !include LogicLib.nsh
-!define VER 2.1.1
+!define VER 2.1.2
 !define REG "Software\Microsoft\Windows\CurrentVersion\Uninstall\Trix"
 Name "تريكس"
 OutFile "${OUT}"
@@ -17,7 +23,7 @@ RequestExecutionLevel user
 ManifestSupportedOS all
 ManifestDPIAware true
 BrandingText "تريكس ${VER} — تطوير أحمد شاكر عياش"
-VIProductVersion "2.1.1.0"
+VIProductVersion "2.1.2.0"
 VIAddVersionKey /LANG=1025 "ProductName" "Trix"
 VIAddVersionKey /LANG=1025 "FileDescription" "Trix Setup"
 VIAddVersionKey /LANG=1025 "FileVersion" "${VER}"
@@ -39,6 +45,13 @@ Function .onInit
     MessageBox MB_ICONSTOP|MB_RTLREADING|MB_RIGHT "تريكس يحتاج ويندوز 7 أو أحدث." /SD IDOK
     Abort
   ${EndIf}
+!ifdef NEW
+  ${IfNot} ${RunningX64}
+  ${OrIfNot} ${AtLeastWin10}
+    MessageBox MB_ICONSTOP|MB_RTLREADING|MB_RIGHT "هذا الملف لويندوز 10 و11 بنظام 64 بت.$\r$\nحمّل ملف ويندوز 7 من صفحة تريكس، فهو المناسب لجهازك." /SD IDOK
+    Abort
+  ${EndIf}
+!endif
 FunctionEnd
 
 ; لا نحذف إلا مجلداً ثبّته تريكس
@@ -63,13 +76,19 @@ FunctionEnd
 Section
   !insertmacro WIPE
   SetOutPath "$INSTDIR"
-  ${If} ${RunningX64}
-  ${AndIf} ${AtLeastWin10}
-    File /r "${NEW}/*"
-    StrCpy $1 "new"
-  ${Else}
-    File /r "${OLD}/*"
-    StrCpy $1 "old"
+!ifdef NEW
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\app.7z" "${NEW}"
+  Nsis7z::Extract "$PLUGINSDIR\app.7z"
+  Delete "$PLUGINSDIR\app.7z"
+  StrCpy $1 "new"
+!else
+  File /r "${OLD}/*"
+  StrCpy $1 "old"
+!endif
+  ${IfNot} ${FileExists} "$INSTDIR\Trix.exe"
+    MessageBox MB_ICONSTOP|MB_RTLREADING|MB_RIGHT "لم يكتمل التثبيت. تأكد من وجود مساحة كافية ثم أعد المحاولة." /SD IDOK
+    Abort
   ${EndIf}
   FileOpen $0 "$INSTDIR\trix-install" w
   FileWrite $0 "$1 ${VER}"

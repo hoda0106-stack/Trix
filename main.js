@@ -7,7 +7,7 @@ const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, installExtension, uninstallExtension } = require('electron-chrome-web-store');
 const { devices, defaultDevice } = require('./lib/devices');
 const catalog = require('./ui/catalog');
-const mini = require('./lib/mini'), importer = require('./lib/importer');
+const mini = require('./lib/mini'), importer = require('./lib/importer'), unpack = require('./lib/unpack');
 const LANGS = require('./ui/lang'), I = require('./ui/i18n')(LANGS);
 
 app.setName('Trix');
@@ -197,7 +197,7 @@ const readManifest = dir => {
 };
 const main = () => session.fromPartition(MAIN), storeDir = () => path.join(app.getPath('userData'), 'store-extensions');
 const manual = new Map(); // المثبّتة من ملف أو مجلد
-const loadCrx = async dir => { const x = await main().extensions.loadExtension(dir); return { ...describe(x), dir }; };
+const loadCrx = async dir => { const x = await late(main().extensions.loadExtension(dir), 20000, 'لم تستجب الإضافة'); return { ...describe(x), dir }; };
 function describe(x) {
   let name = x.name, desc = ''; try { const r = readManifest(x.path); name = r.name || name; desc = r.desc; } catch {}
   const m = x.manifest, a = m.action || m.browser_action || {}, ic = m.icons || {}, big = Object.keys(ic).sort((a, b) => b - a)[0]; let icon = '';
@@ -208,8 +208,10 @@ const crxList = () => main().extensions.getAllExtensions().map(describe);
 const keepManual = () => store.set('crx', [...manual.values()]);
 const allow = async (name, m, icon) => {
   const perms = [...new Set([...(m.permissions || []), ...(m.host_permissions || []), ...(m.content_scripts || []).flatMap(c => c.matches || [])].filter(p => typeof p === 'string'))], every = perms.some(p => /^(<all_urls>|\*:\/\/\*\/|https?:\/\/\*\/)/.test(p));
-  const r = await dialog.showMessageBox(win, L({ type: 'question', icon, message: `إضافة «${name}» إلى تريكس؟`, detail: (every ? 'تستطيع هذه الإضافة قراءة وتغيير كل المواقع التي تزورها.\n\n' : '') + 'الصلاحيات:\n' + (perms.slice(0, 12).join('\n') || 'لا شيء'), buttons: ['تثبيت', 'إلغاء'], defaultId: 0, cancelId: 1 })); return r.response === 0;
+  // السؤال داخل نافذة تريكس نفسها: نافذة النظام قد تختفي خلفها فيبدو المتصفح معلّقاً
+  const id = ++askSeq; return new Promise(ok => { sure.set(id, ok); send('sure', { id, title: tr('إضافة «{}» إلى تريكس؟').replace('{}', name), warn: every ? tr('تستطيع هذه الإضافة قراءة وتغيير كل المواقع التي تزورها.') : '', perms: perms.slice(0, 12).map(p => p.slice(0, 90)), more: Math.max(0, perms.length - 12) }); });
 };
+const sure = new Map(), late = (p, ms, what) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(what)), ms); })]).finally(() => clearTimeout(t)); };
 let trusted = '';
 async function startExtensions() {
   const s = main();
@@ -219,15 +221,13 @@ async function startExtensions() {
     createWindow: async d => { const w = new BrowserWindow({ width: d.width || 900, height: d.height || 680, parent: win, ...popupOpts(false) }); const u = Array.isArray(d.url) ? d.url[0] : d.url; if (u) w.loadURL(u); return w; } });
   if (ElectronChromeExtensions.handleCRXProtocol) ElectronChromeExtensions.handleCRXProtocol(session.fromPartition('trix-ui'));
   let t; const push = () => { clearTimeout(t); t = setTimeout(() => send('crx', crxList()), 200); }; for (const e of ['extension-loaded', 'extension-unloaded']) s.extensions.on(e, push);
-  try { await installChromeWebStore({ session: s, extensionsPath: storeDir(), minimumManifestVersion: 2, beforeInstall: async d => ({ action: trusted === d.id || await allow(d.localizedName || d.manifest.name, d.manifest, d.icon) ? 'allow' : 'deny' }) }); } catch (e) { console.error('store', e.message); }
-  for (const c of store.get('crx', [])) try { const x = await loadCrx(c.dir); manual.set(x.id, { dir: c.dir, base: c.base }); } catch (e) { console.error('crx', e.message); }
+  try { await late(installChromeWebStore({ session: s, extensionsPath: storeDir(), minimumManifestVersion: 2, beforeInstall: async d => ({ action: trusted === d.id || await allow(d.localizedName || d.manifest.name, d.manifest, d.icon) ? 'allow' : 'deny' }) }), 25000, 'timeout'); } catch (e) { console.error('store', e.message); }
+  // إضافة علّقت تريكس في المرة السابقة أثناء تحميلها لا تُحمّل مرة أخرى
+  const bad = store.get('crxload', ''); if (bad) { store.set('crx', store.get('crx', []).filter(c => c.dir !== bad)); }
+  for (const c of store.get('crx', [])) try { mark(c.dir); const x = await loadCrx(c.dir); manual.set(x.id, { dir: c.dir, base: c.base }); } catch (e) { console.error('crx', e.message); }
+  mark('');
 }
-const opening = new Map(); let openSeq = 0;
-function unpack(file, dest) {
-  const Zip = require('adm-zip'); let b = fs.readFileSync(file);
-  if (b.toString('latin1', 0, 4) === 'Cr24') b = b.subarray(b.readUInt32LE(4) === 3 ? 12 + b.readUInt32LE(8) : 16 + b.readUInt32LE(8) + b.readUInt32LE(12));
-  new Zip(b).extractAllTo(dest, true);
-}
+const opening = new Map(); let openSeq = 0; let markT; const mark = d => { store.set('crxload', d); store.flush(); };
 async function addCrx({ kind, path: given } = {}) {
   let src = !app.isPackaged && process.env.TRIX_DATA && given;
   if (!src) {
@@ -236,13 +236,11 @@ async function addCrx({ kind, path: given } = {}) {
   }
   const dest = path.join(crxDir(), 'x' + Date.now()); fs.mkdirSync(dest, { recursive: true });
   try {
-    if (fs.statSync(src).isDirectory()) fs.cpSync(src, dest, { recursive: true }); else unpack(src, dest);
-    let root = dest;
-    if (!fs.existsSync(path.join(root, 'manifest.json'))) { const sub = fs.readdirSync(dest).find(d => fs.existsSync(path.join(dest, d, 'manifest.json'))); if (!sub) throw new Error('لا يوجد ملف تعريف داخل هذه الإضافة'); root = path.join(dest, sub); }
+    const root = await unpack(src, dest);
     const { m, name } = readManifest(root);
     if (!given && !await allow(name, m)) { fs.rmSync(dest, { recursive: true }); return null; }
-    const x = await loadCrx(root); manual.set(x.id, { dir: root, base: dest }); keepManual(); return x;
-  } catch (e) { fs.rmSync(dest, { recursive: true, force: true }); return { error: e.message }; }
+    mark(root); const x = await loadCrx(root); manual.set(x.id, { dir: root, base: dest }); keepManual(); clearTimeout(markT); markT = setTimeout(mark, 10000, ''); return x;
+  } catch (e) { mark(''); await fs.promises.rm(dest, { recursive: true, force: true }).catch(() => {}); return { error: tr(e.message) }; }
 }
 
 /* ---------- أوامر الواجهة ---------- */
@@ -317,7 +315,7 @@ const handlers = {
     else if (act === 'dir') return dialog.showOpenDialog(win, L({ properties: ['openDirectory', 'createDirectory'] })).then(r => r.canceled ? null : r.filePaths[0]);
   },
   openfile: p => { if (typeof p === 'string' && p.startsWith(path.join(app.getPath('pictures'), 'Trix')) && p.endsWith('.png')) shell.showItemInFolder(p); },
-  'crx:add': addCrx,
+  'crx:add': addCrx, sure: ({ id, ok }) => { const f = sure.get(id); if (f) { sure.delete(id); f(!!ok); } },
   'crx:remove': async id => { const x = manual.get(id); if (x) { main().extensions.removeExtension(id); manual.delete(id); keepManual(); if (x.base && x.base.startsWith(crxDir())) fs.rmSync(x.base, { recursive: true, force: true }); } else await uninstallExtension(id, { session: main(), extensionsPath: storeDir() }); },
   'crx:install': async id => { if (!/^[a-p]{32}$/.test(id)) return { error: 'id' }; try { const x = await installExtension(id, { session: main(), extensionsPath: storeDir() }); return describe(x); } catch (e) { console.error('install', id, e.message); return { error: e.message }; } },
   active: id => { const w = guest(id); if (w && w.session === main()) exts.selectTab(w); },
@@ -393,7 +391,7 @@ ipcMain.handle('page:login', (e, id) => { if (Date.now() - (lastInput.get(e.send
 app.on('second-instance', (_, argv) => { const u = openArg(argv); if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (u) send('open', { url: u }); } });
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', e => {
-  if (quitting || !store) return; quitting = true; session.fromPartition(MAIN).cookies.flushStore().catch(() => {});
+  if (quitting || !store) return; quitting = true; store.set('crxload', ''); session.fromPartition(MAIN).cookies.flushStore().catch(() => {});
   if (ext('clearexit')) { e.preventDefault(); clearData({ history: true, cookies: true, cache: true }).catch(() => {}).finally(() => { store.set('tabs', null); store.flush(); app.quit(); }); } else store.flush();
 });
 app.whenReady().then(async () => {

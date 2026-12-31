@@ -1,7 +1,7 @@
 {
   "name": "trix-browser",
   "productName": "Trix",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "تريكس — متصفح مستقبلي بمانع إعلانات ووضع جوال وإضافات مدمجة",
   "main": "main.js",
   "author": "أحمد شاكر عياش",
