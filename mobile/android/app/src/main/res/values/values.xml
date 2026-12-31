@@ -1,0 +1,2 @@
+<resources><string name="app">Trix</string><color name="ground">#0F2F39</color>
+  <style name="Trix" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">@color/ground</item><item name="android:colorAccent">#FF5D47</item><item name="android:colorPrimary">#0F2F39</item></style></resources>

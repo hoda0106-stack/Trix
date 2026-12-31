@@ -1,0 +1,48 @@
+{
+  "name": "trix-browser",
+  "productName": "Trix",
+  "version": "2.1.1",
+  "description": "تريكس — متصفح مستقبلي بمانع إعلانات ووضع جوال وإضافات مدمجة",
+  "main": "main.js",
+  "author": "أحمد شاكر عياش",
+  "license": "GPL-3.0-or-later",
+  "dependencies": {
+    "@ghostery/adblocker": "2.20.3",
+    "@mozilla/readability": "^0.6.0",
+    "adm-zip": "^0.7.2",
+    "electron-chrome-extensions": "3.10.1",
+    "electron-chrome-web-store": "^0.13.0",
+    "node-sqlite3-wasm": "*",
+    "qrcode": "^1.5.4",
+    "tldts": "^7.6.10"
+  },
+  "devDependencies": {
+    "electron": "22.3.27"
+  },
+  "build": {
+    "appId": "app.trix.browser",
+    "productName": "Trix",
+    "files": [
+      "main.js",
+      "preload-*.js",
+      "lib/**",
+      "ui/**",
+      "assets/**"
+    ],
+    "icon": "assets/icon.png",
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ],
+    "compression": "normal",
+    "directories": {
+      "output": "out"
+    },
+    "win": {
+      "target": [
+        "dir"
+      ]
+    },
+    "electronVersion": "22.3.27"
+  }
+}

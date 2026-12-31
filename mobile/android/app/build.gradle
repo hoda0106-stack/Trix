@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+def gv = '162.0.20261218144139', key = file(System.getenv('TRIX_KEY') ?: 'none')
+android {
+  namespace 'app.trix.browser'
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
+  defaultConfig { applicationId 'app.trix.browser'; minSdk 26; targetSdk 36; versionCode 211; versionName '2.1.1' }
+  buildFeatures { buildConfig true }
+  flavorDimensions 'abi'
+  productFlavors { arm64 { dimension 'abi'; ndk { abiFilters 'arm64-v8a' } }; arm { dimension 'abi'; ndk { abiFilters 'armeabi-v7a' } }; x64 { dimension 'abi'; ndk { abiFilters 'x86_64' } } }
+  signingConfigs { trix { if (key.exists()) { storeFile key; storePassword System.getenv('TRIX_PASS'); keyAlias 'trix'; keyPassword System.getenv('TRIX_PASS') } } }
+  buildTypes { release { minifyEnabled false; signingConfig key.exists() ? signingConfigs.trix : null } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  androidResources { noCompress 'bin' }
+  packaging { jniLibs { useLegacyPackaging true } }
+  lint { checkReleaseBuilds false; abortOnError false }
+}
+dependencies {
+  implementation 'androidx.core:core:1.19.1'
+  arm64Implementation "org.mozilla.geckoview:geckoview-arm64-v8a:$gv"
+  armImplementation "org.mozilla.geckoview:geckoview-armeabi-v7a:$gv"
+  x64Implementation "org.mozilla.geckoview:geckoview-x86_64:$gv"
+}

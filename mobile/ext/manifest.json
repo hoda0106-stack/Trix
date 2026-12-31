@@ -1,0 +1,4 @@
+{ "manifest_version": 2, "name": "Trix", "version": "2.1.0", "browser_specific_settings": { "gecko": { "id": "core@trix.app", "strict_min_version": "140.0" } },
+  "permissions": ["<all_urls>", "webRequest", "webRequestBlocking", "webRequestFilterResponse", "tabs", "proxy", "privacy", "cookies", "unlimitedStorage", "nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["late.js"], "run_at": "document_end" }] }

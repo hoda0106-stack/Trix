@@ -1,0 +1,2 @@
+// للاختبار على لينكس بالمحرك القديم فقط: لا يوجد فيه مخزن مفاتيح
+module.exports = s => { for (const [k, f] of Object.entries({ isEncryptionAvailable: () => true, encryptString: t => Buffer.from('v10' + [...Buffer.from(t)].map(b => String.fromCharCode(b ^ 90)).join(''), 'latin1'), decryptString: b => Buffer.from([...b.toString('latin1').slice(3)].map(c => c.charCodeAt(0) ^ 90)).toString() })) Object.defineProperty(s, k, { value: f, configurable: true }); };

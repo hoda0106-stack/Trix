@@ -1,0 +1,13 @@
+node_modules/
+dist/
+out/
+build/
+.gradle/
+local.properties
+*.jks
+pass.txt
+/legacy/*
+!/legacy/package.json
+!/legacy/package-lock.json
+!/legacy/build.js
+/mobile/android/app/src/main/assets/

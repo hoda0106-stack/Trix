@@ -1,0 +1,11 @@
+// يجمع واجهة الجوال والإضافة المدمجة في ملفات التطبيق
+const fs = require('fs'), path = require('path'), { buildSync } = require('esbuild'), R = path.join(__dirname, '..'), A = process.argv[2] || path.join(__dirname, 'android/app/src/main/assets'), U = path.join(A, 'ui'), X = path.join(A, 'ext');
+fs.rmSync(A, { recursive: true, force: true }); fs.mkdirSync(path.join(X, 'filters'), { recursive: true }); fs.mkdirSync(U, { recursive: true });
+const pack = (i, o, more = {}) => buildSync({ entryPoints: [path.join(__dirname, i)], bundle: true, minify: true, charset: 'utf8', target: 'es2022', format: 'iife', outfile: o, logLevel: 'warning', ...more });
+for (const n of ['background', 'content', 'late', 'reader']) pack(`ext/${n}.js`, path.join(X, n + '.js'), { alias: { electron: path.join(__dirname, 'ext/electron-shim.js'), fs: path.join(__dirname, 'ext/empty.js'), path: path.join(__dirname, 'ext/empty.js') }, target: 'firefox140' });
+fs.copyFileSync(path.join(__dirname, 'ext/manifest.json'), path.join(X, 'manifest.json')); for (const f of fs.readdirSync(path.join(R, 'assets/filters'))) if (/^(ads|trackers|annoyances)\.bin$/.test(f)) fs.copyFileSync(path.join(R, 'assets/filters', f), path.join(X, 'filters', f));
+pack('ui/entry.js', path.join(U, 'libs.js')); const read = f => fs.readFileSync(path.join(R, f), 'utf8');
+const files = ['mobile/ui/host.js', ...['lang', 'i18n', 'icons', 'brands', 'catalog', 'bg', 'core', 'tabs', 'panels', 'games', 'pages', 'importer', 'welcome'].map(f => `ui/${f}.js`), 'ui/app.js', 'mobile/ui/mobile.js'];
+fs.writeFileSync(path.join(U, 'app.js'), files.map(f => read(f)).join('\n;\n')); fs.writeFileSync(path.join(U, 'style.css'), read('ui/style.css') + read('mobile/ui/mobile.css')); fs.cpSync(path.join(R, 'ui/fonts'), path.join(U, 'fonts'), { recursive: true });
+fs.writeFileSync(path.join(U, 'index.html'), read('ui/index.html').replace(/<script src=.*<\/script>/s, '<script src="libs.js"></script><script src="app.js"></script>').replace("connect-src 'none'", 'connect-src https://addons.mozilla.org').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'));
+console.log('ok', (fs.statSync(path.join(X, 'background.js')).size / 1e6).toFixed(2) + ' MB');

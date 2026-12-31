@@ -1,0 +1,27 @@
+// اختبار الشاشة المصغرة: الفيديو يطفو، والصفحة تكمل في نافذة صغيرة فوق كل شيء
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'trix-')); let pass = 0, fail = 0; const ok = (n, v, x = '') => { v ? pass++ : fail++; console.log((v ? 'PASS ' : 'FAIL ') + n, v ? '' : JSON.stringify(x)); }, wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (f, ms = 8000) => { const t = Date.now(); let v; while (Date.now() - t < ms) { try { v = await f(); } catch {} if (v) return v; await wait(120); } return v; };
+const PAGE = '<!doctype html><title>صفحة طويلة</title><body style="margin:0;height:6000px;background:linear-gradient(#fff,#8cd)"><h1>مرحبا</h1><a id=l href="/two" target=_blank style="position:fixed;top:60px;left:10px;font-size:30px">رابط</a>';
+const VID = '<!doctype html><title>فيديو</title><canvas id=c width=320 height=180 hidden></canvas><video id=v muted width=320></video><script>const x=c.getContext("2d");setInterval(()=>{x.fillStyle="hsl("+Date.now()/20%360+",80%,50%)";x.fillRect(0,0,320,180)},50);v.srcObject=c.captureStream(20);v.play()</script>';
+const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.setHeader('set-cookie', 'in=1; Path=/'); r.end(q.url === '/v' ? VID : PAGE.replace('مرحبا', q.headers.cookie || 'مرحبا')); });
+fs.mkdirSync(data + '/data'); fs.writeFileSync(data + '/data/settings.json', '{"welcomed":true}');
+(async () => {
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const U = `http://trix.localhost:${srv.address().port}`;
+  const app = await pw._electron.launch({ executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', '--no-proxy-server'], env: { ...process.env, TRIX_DATA: data, HOME: data } });
+  const w = await app.firstWindow(); await w.waitForSelector('.hero input'); const js = c => w.evaluate(c), pg = c => w.evaluate(c => cur().view.executeJavaScript(c), c), open = async u => { await w.evaluate(u => go(cur(), u), u); await until(() => js('!cur().loading&&!!cur().wc')); await wait(500); };
+  const M = f => app.evaluate(({ BrowserWindow }, f) => { const m = BrowserWindow.getAllWindows().find(b => b.webContents.getURL().endsWith('mini.html')); if (!m) return null; const c = (m.contentView ? m.contentView.children : m.getBrowserViews()).find(x => x.webContents && x.webContents !== m.webContents)?.webContents; return eval(f); }, f);
+  await open(U + '/v'); await until(() => pg('!v.paused')); await js('run("mini")'); ok('الفيديو يطفو', await until(() => pg('document.pictureInPictureElement===v')));
+  await js('newTab({})'); await wait(600); const vt = `T.list[0].view.executeJavaScript('v.currentTime')`; const t1 = await js(vt); await wait(900); const t2 = await js(vt); ok('يستمر بعد فتح تبويب آخر', t2 > t1 && await js(`T.list[0].view.executeJavaScript('!!document.pictureInPictureElement&&!v.paused')`), [t1, t2]); await js(`T.list[0].view.executeJavaScript('document.exitPictureInPicture().then(()=>1)')`);
+  await open(U + '/'); await pg('scrollTo(0,2000);1'); await js('run("mini")'); ok('الصفحة في نافذة مصغرة', await until(() => M('m.isVisible()'))); ok('فوق كل النوافذ', await M('m.isAlwaysOnTop()'));
+  ok('تكمل من مكانها', await until(() => M('c.executeJavaScript("Math.abs(scrollY-2000)<5")')), await M('c.executeJavaScript("scrollY")')); ok('الدخول محفوظ فيها', await M('c.executeJavaScript("document.body.innerText.includes(\'in=1\')")')); ok('عرض مناسب', await until(() => M('c.executeJavaScript("innerWidth>600&&innerWidth<700")')), await M('c.executeJavaScript("innerWidth")'));
+  await open(U + '/other'); await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(b => !b.webContents.getURL().endsWith('mini.html')).minimize()); await wait(500); ok('تبقى بعد تصغير المتصفح', await M('m.isVisible()&&!m.isMinimized()'));
+  const p = app.windows().find(x => x.url().endsWith('mini.html')); ok('عنوان الصفحة', (await p.textContent('#t')) === 'صفحة طويلة', await p.textContent('#t')); ok('أسماء الأزرار', (await p.getAttribute('#back', 'title')) === 'إرجاع إلى تبويب');
+  if (process.env.SHOTS) { const b = await M('Promise.all([m.webContents.capturePage(),c.capturePage()]).then(a=>a.map(x=>x.toPNG().toString("base64")))'); b.forEach((x, i) => fs.writeFileSync(process.env.SHOTS + `/mini${i}.png`, Buffer.from(x, 'base64'))); }
+  await p.click('#pin'); ok('إلغاء التثبيت', await until(() => M('!m.isAlwaysOnTop()')));
+  const pos = await M('c.executeJavaScript("(()=>{const r=l.getBoundingClientRect();return[r.x+20,r.y+20]})()")'); const n = await js('T.list.length'); await M(`(()=>{for(const type of ['mouseDown','mouseUp'])c.sendInputEvent({type,x:${Math.round(pos[0] * .72)},y:${Math.round(pos[1] * .72)},button:'left',clickCount:1})})()`); ok('النقر في مكانه والرابط يفتح تبويباً', await until(() => js(`T.list.length===${n + 1}`)), pos);
+  await p.click('#back').catch(() => {}); ok('إرجاع إلى تبويب', await until(() => js(`T.list.length===${n + 2}`)) && !await M('1'));
+  await js('newTab({page:"games"})'); await js('run("mini")'); await wait(400); ok('صفحة داخلية: لا نافذة', !await M('1'));
+  console.log(`\n${pass} نجح، ${fail} فشل`); await app.close(); srv.close(); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
